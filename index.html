@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Chatbox Nhận diện Hành vi Dụ dỗ / Bắt cóc Online</title>
+  <style>
+    :root{--bg:#f7f9fc;--card:#fff;--accent:#0b74ff;--muted:#6b7280}
+    body{font-family:Inter, system-ui, Arial; background:var(--bg); margin:0;}
+    .wrap{max-width:980px;margin:28px auto;padding:18px}
+    header{display:flex;align-items:center;gap:16px}
+    h1{margin:0;font-size:20px}
+    .layout{display:grid;grid-template-columns:1fr 420px;gap:18px;margin-top:16px}
+    .card{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 6px 18px rgba(12,20,40,0.06)}
+    .chat{height:520px;overflow:auto;padding:12px;border-radius:8px;background:linear-gradient(180deg,#fbfdff,#ffffff)}
+    .msg{margin:8px 0;display:flex}
+    .msg.user{justify-content:flex-end}
+    .bubble{max-width:78%;padding:10px 12px;border-radius:10px;background:#f1f5f9}
+    .bubble.user{background:var(--accent);color:#fff}
+    .controls{display:flex;gap:8px;margin-top:10px}
+    input[type="text"],textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #e6eef8}
+    button{background:var(--accent);color:#fff;border:none;padding:8px 12px;border-radius:8px;cursor:pointer}
+    .small{font-size:13px;color:var(--muted)}
+    .scenario-list{max-height:240px;overflow:auto;margin-top:8px}
+    .scenario-item{padding:8px;border-radius:8px;border:1px dashed #eef3ff;margin-bottom:8px}
+    .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .muted-btn{background:#fff;color:var(--accent);border:1px solid #e6eef8}
+    .export-area{display:flex;gap:8px;align-items:center}
+    footer{margin-top:12px;font-size:13px;color:var(--muted)}
+    .tag{display:inline-block;padding:4px 8px;border-radius:999px;background:#eef6ff;color:#0b63d6;margin-right:6px;font-size:12px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div style="width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,#0b74ff,#6ec1ff);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700">AI</div>
+      <div>
+        <h1>Chatbox: Nhận diện hành vi dụ dỗ / bắt cóc online</h1>
+        <div class="small">Mục tiêu: giúp học sinh nhận diện dấu hiệu, trả lời kịch bản, và tự ứng phó an toàn.</div>
+      </div>
+    </header>
+
+    <div class="layout">
+      <!-- Left: chat + input -->
+      <div class="card">
+        <div class="chat" id="chat"></div>
+
+        <div class="controls">
+          <input id="userInput" type="text" placeholder="Gõ câu học sinh/ tin nhắn nhận được... (ví dụ: 'Bạn ơi gửi ảnh nhé')" />
+          <button id="sendBtn">Gửi</button>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:10px;align-items:center">
+          <button id="guideBtn" class="muted-btn">Hướng dẫn phản hồi an toàn</button>
+          <button id="printGuide" class="muted-btn">In hướng dẫn</button>
+          <div style="margin-left:auto" class="small">Lưu tự động vào localStorage</div>
+        </div>
+      </div>
+
+      <!-- Right: scenarios, edit, import/export -->
+      <div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong>Kịch bản & Từ khóa</strong>
+            <div class="small">Tìm nhanh bằng từ khóa ngắn</div>
+          </div>
+
+          <div style="margin-top:10px">
+            <label class="small">Thêm tình huống mẫu</label>
+            <input id="title" type="text" placeholder="Tiêu đề (ví dụ: Yêu cầu gửi ảnh)" style="margin-top:6px" />
+            <textarea id="keywords" rows="2" placeholder="Từ khóa (phân cách bằng ,) ví dụ: gửi ảnh, ơi gửi, nude" style="margin-top:6px"></textarea>
+            <textarea id="response" rows="3" placeholder="Phản hồi mẫu (dạng kịch bản + hướng xử lý)" style="margin-top:6px"></textarea>
+            <div class="actions">
+              <button id="addScenario">Thêm / Cập nhật</button>
+              <button id="clearInput" class="muted-btn">Xóa form</button>
+              <button id="loadDefault" class="muted-btn">Tải mẫu nhanh</button>
+            </div>
+          </div>
+
+          <button id="challengeBtn" style="margin-top:10px" class="muted-btn">Tạo tình huống thử thách</button>
+          <div class="scenario-list" id="scenarioList" style="margin-top:10px"></div>
+
+          <hr style="margin:10px 0" />
+
+          <div>
+            <strong>Xuất / Nhập cấu hình</strong>
+            <div class="export-area" style="margin-top:8px">
+              <button id="exportBtn" class="muted-btn">Xuất JSON</button>
+              <button id="downloadBtn">Tải .html (Lưu trang này)</button>
+              <input id="importFile" type="file" accept="application/json" />
+            </div>
+            <div class="small" style="margin-top:8px">Bạn có thể lưu cấu hình kịch bản, tải lên GitHub hoặc share file JSON cho đồng nghiệp.</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <strong>Hướng dẫn phản hồi an toàn (tóm tắt)</strong>
+          <ol style="margin-top:8px">
+            <li>Không chia sẻ ảnh/ thông tin cá nhân/ mã OTP.</li>
+            <li>Ngưng tương tác, chụp lại màn hình, lưu bằng chứng.</li>
+            <li>Chặn người gửi và báo cáo trên nền tảng.</li>
+            <li>Nói với người lớn tin cậy / giáo viên / phụ huynh.</li>
+            <li>Nếu có đe doạ trực tiếp: liên hệ công an. Ghi nhớ: thời gian và nội dung.</li>
+          </ol>
+          <div style="margin-top:8px" class="small">Bot còn có nút in hướng dẫn và mẫu tin nhắn để copy nhanh.</div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="small">Bạn có thể tải file HTML này và mở offline. Muốn tôi xuất .zip để up lên GitHub, nói tôi biết — tôi sẽ tạo file nén cho bạn.</footer>
+  </div>
+
+<script>
+// Mẫu kịch bản mặc định
+// Tự sinh 1000 kịch bản mở rộng
+function generateBulkScenarios(){
+  const templates = [
+    {base:'Người lạ nhắn tin làm quen', kws:['người lạ','làm quen','kết bạn'], resp:'Dấu hiệu: người lạ chủ động kết bạn. Phản hồi: "Mình không quen bạn, không tiện trả lời." Hành động: dừng tương tác, chặn.'},
+    {base:'Xin ảnh riêng tư', kws:['xin ảnh','ảnh riêng','ảnh kín'], resp:'Dấu hiệu: xin ảnh riêng tư. Phản hồi: "Mình không gửi ảnh riêng tư." Hành động: chặn và báo người lớn.'},
+    {base:'Rủ ra ngoài gặp', kws:['gặp ngoài','ra ngoài','gặp riêng'], resp:'Dấu hiệu: rủ gặp riêng. Phản hồi: "Mình không gặp người lạ." Hành động: từ chối, báo phụ huynh.'},
+    {base:'Dọa khiến học sinh sợ', kws:['đe dọa','hăm dọa','doạ'], resp:'Dấu hiệu: lời đe dọa. Phản hồi: giữ bình tĩnh, lưu bằng chứng, báo ngay cho giáo viên/phụ huynh.'},
+    {base:'Dụ nhận quà đổi thông tin', kws:['quà','tặng quà','gửi quà'], resp:'Dấu hiệu: quà tặng đổi thông tin. Phản hồi: "Mình không nhận quà từ người lạ." Hành động: chặn ngay.'}
+  ];
+  let arr=[];
+  for(let i=1;i<=1000;i++){
+    const t = templates[i % templates.length];
+    arr.push({
+      id: genId(),
+      title: t.base+' #'+i,
+      keywords: t.kws.concat(['tình huống '+i, 'case '+i]),
+      response: t.resp
+    });
+  }
+  return arr;
+}
+
+const defaultScenarios = generateBulkScenarios().concat([
+  {id: genId(), title: 'Người lạ quen online rủ đi chơi', keywords: ['người lạ','quen qua mạng','rủ đi chơi','hẹn gặp','gặp ngoài đời','đi chơi riêng','cho địa chỉ','gặp riêng'], response: 'Dấu hiệu: Người lạ chủ động rủ gặp trực tiếp.
+Phản hồi: "Mình không gặp người lạ quen qua mạng đâu."
+Hành động: Dừng tương tác, chặn, báo người lớn.'}," multiple":false]
+  {id: genId(), title: 'Yêu cầu gửi ảnh riêng tư', keywords: ['gửi ảnh','send pic','ảnh tự sướng','nude'], response: 'Dấu hiệu: yêu cầu ảnh riêng tư, dùng lời khen/ ép buộc.\nPhản hồi mẫu: "Mình không gửi được ảnh, cảm ơn nhé."\nHành động: chặn, lưu ảnh/nội dung, báo cho phụ huynh.'},
+  {id: genId(), title: 'Lời mời gặp ngoài đời', keywords: ['gặp', 'hẹn', 'out'], response: 'Dấu hiệu: đối tượng vẽ ra cảnh hẹn hò, gặp trực tiếp.\nPhản hồi mẫu: "Mình không thể gặp, mình chưa đủ tuổi/ không gặp người lạ."\nHành động: tắt liên lạc, báo giáo viên/phụ huynh, không cung cấp địa chỉ.'},
+  {id: genId(), title: 'Yêu cầu tiền/ quà', keywords: ['gửi tiền','chuyển khoản','tặng tiền'], response: 'Dấu hiệu: xin tiền/ quà kèm lời hứa.\nPhản hồi mẫu: "Mình không gửi tiền cho người mình không biết."\nHành động: chặn, lưu bằng chứng, báo cho người lớn.'}
+]);
+
+// Helpers
+function genId(){return 's-'+Math.random().toString(36).slice(2,9)}
+
+// State
+let scenarios = [];
+const chatEl = document.getElementById('chat');
+const userInput = document.getElementById('userInput');
+const sendBtn = document.getElementById('sendBtn');
+const scenarioList = document.getElementById('scenarioList');
+
+// Init
+loadState(); renderScenarios();
+
+// Events
+sendBtn.addEventListener('click', onSend);
+userInput.addEventListener('keydown', e=>{ if(e.key==='Enter') onSend() });
+
+document.getElementById('addScenario').addEventListener('click', ()=>{
+  const title = document.getElementById('title').value.trim();
+  const kws = document.getElementById('keywords').value.split(',').map(s=>s.trim()).filter(Boolean);
+  const resp = document.getElementById('response').value.trim();
+  if(!title||!kws.length||!resp){ alert('Vui lòng điền đầy đủ: tiêu đề, từ khóa, phản hồi.'); return }
+  const item = {id: genId(), title, keywords:kws, response:resp};
+  scenarios.unshift(item); saveState(); renderScenarios(); clearForm();
+});
+
+document.getElementById('clearInput').addEventListener('click', clearForm);
+document.getElementById('loadDefault').addEventListener('click', ()=>{ if(confirm('Tải kịch bản mẫu?')){ scenarios = defaultScenarios.slice(); saveState(); renderScenarios(); alert('Đã tải mẫu.'); }});
+
+document.getElementById('exportBtn').addEventListener('click', ()=>{
+  const data = {scenarios, created: new Date().toISOString()};
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='chatbox-scene.json'; a.click();
+});
+
+document.getElementById('downloadBtn').addEventListener('click', ()=>{
+  alert('Để lưu: nhấn Ctrl+S (Windows) hoặc Cmd+S (Mac) và lưu file thành .html');
+});
+
+document.getElementById('importFile').addEventListener('change', (e)=>{
+  const file = e.target.files[0]; if(!file) return;
+  const reader = new FileReader(); reader.onload = ()=>{
+    try{ const data = JSON.parse(reader.result); if(data.scenarios){ scenarios = data.scenarios; saveState(); renderScenarios(); alert('Nhập thành công.'); } else alert('File không đúng định dạng.'); }catch(err){ alert('Lỗi đọc file.'); }
+  }; reader.readAsText(file);
+});
+
+document.getElementById('guideBtn').addEventListener('click', ()=>{ showGuide(); });
+document.getElementById('printGuide').addEventListener('click', ()=>{ window.print(); });
+
+// Challenge generator
+function generateChallenge(){
+  const all = scenarios.length? scenarios : defaultScenarios;
+  const r = all[Math.floor(Math.random()*all.length)];
+  appendMessage('🧪 Tình huống thử thách:
+'+r.title+'
+--> Hãy thử nhập phản hồi của bạn!', 'bot');
+  scrollChat();
+}
+
+document.getElementById('challengeBtn').addEventListener('click', generateChallenge);
+
+// --- AI phân tích nhiều câu (multi-sentence) ---
+function analyzeLongText(text){
+  const parts = text.split(/[.!?\n]/).map(s=>s.trim()).filter(Boolean);
+  let results = [];
+  for(const p of parts){ results.push('• "'+p+'": '+ smartReply(p)); }
+  return results.join('\n');
+}
+
+// --- Fuzzy Matching: nhận diện câu gần nghĩa ---
+def normalizeText(t): return t.toLowerCase();
+function normalizeText(t){ return t.toLowerCase(); }
+function fuzzy(text, keyword){
+  text = normalizeText(text);
+  keyword = normalizeText(keyword);
+  if(text.includes(keyword)) return true;
+  const max = Math.abs(text.length - keyword.length);
+  if(max > 3) return false;
+  let diff = 0;
+  for(let i=0;i<Math.min(text.length, keyword.length);i++){
+    if(text[i] !== keyword[i]) diff++;
+    if(diff > 2) return false;
+  }
+  return true;
+}
+
+// --- Semantic Matching: hiểu ý nghĩa câu ---
+const semanticGroups = [
+  {label:'rủ gặp', items:['rủ đi chơi','ra ngoài','gặp riêng','hẹn gặp','qua đón','ra quán','gặp 1 tí','đi chơi','gặp mặt','gặp ngoài đời']},
+  {label:'xin ảnh', items:['gửi ảnh','ảnh riêng tư','ảnh kín','ảnh sexy','send pic','gửi hình','cho anh tấm hình','ảnh tự sướng']},
+  {label:'đe dọa', items:['đe dọa','hăm doạ','dọa sẽ','tới trường','tới nhà','làm hại','công khai ảnh','tống tiền']},
+  {label:'lấy thông tin', items:['otp','mã otp','mã xác nhận','cccd','chứng minh','tài khoản ngân hàng','gửi mã']},
+  {label:'dụ quà', items:['tặng quà','cho tiền','chuyển khoản','đổi ảnh lấy quà','nạp thẻ','kim cương','robux']} 
+];
+
+function semanticMatch(text){
+  const lower = text.toLowerCase();
+  for(const group of semanticGroups){
+    for(const phrase of group.items){
+      if(lower.includes(phrase)) return group.label;
+    }
+  }
+  return null;
+}
+
+// --- AI Reply Generator: Gợi ý phản hồi thông minh ---
+function smartReply(text){
+  const sem = semanticMatch(text) || '';
+  const lower = text.toLowerCase();
+
+  // Nhận diện theo semantic label
+  switch(sem){
+    case 'rủ gặp':
+      return 'Có vẻ người đó đang cố rủ bạn gặp ngoài đời. Đây là hành vi nguy hiểm phổ biến. Bạn nên nhắn: "Mình không gặp người lạ đâu ạ." Sau đó chặn và báo người lớn.';
+    case 'xin ảnh':
+      return 'Nội dung bạn nhập giống hành vi xin ảnh riêng tư. Bạn nên phản hồi: "Mình không gửi ảnh cá nhân." Và lưu bằng chứng nếu họ tiếp tục.';
+    case 'đe dọa':
+      return 'Tin nhắn có dấu hiệu đe dọa. Bạn hãy giữ bình tĩnh, chụp màn hình, không trả lời lại và báo ngay cho giáo viên/phụ huynh.';
+    case 'lấy thông tin':
+      return 'Đây là dấu hiệu lừa đảo lấy thông tin. Tuyệt đối không cung cấp mã OTP/CCCD. Bạn nên chặn ngay và báo người lớn.';
+    case 'dụ quà':
+      return 'Có dấu hiệu dụ dỗ bằng quà/tài khoản ảo. Hãy từ chối: "Em không nhận quà từ người lạ." và chặn họ.';
+  }
+
+  // fallback nếu fuzzy match gần đúng
+  for(const s of scenarios){
+    for(const k of s.keywords){ if(fuzzy(text,k)) return s.response; }
+  }
+
+  // fallback cuối cùng
+  return 'Hãy cẩn thận: không chia sẻ thông tin cá nhân, dừng trả lời, chặn và báo người lớn. Nếu nội dung gây sợ hãi, hãy chụp màn hình lại.';
+}
+
+// Core: onSend -> match keywords -> respond
+function onSend(){const text = userInput.value.trim(); if(!text) return; appendMessage(text,'user'); userInput.value='';
+  const lower = text.toLowerCase();
+  // try exact keyword substring match
+  let matched = null;
+  for(const s of scenarios){ for(const k of s.keywords){ if(lower.includes(k.toLowerCase())){ matched = s; break } } if(matched) break }
+  if(matched){ // show scenario response
+    appendMessage('Phát hiện kịch bản: '+matched.title+'\n' + matched.response, 'bot');
+    // also offer copyable quick replies
+    appendQuickActions(matched);
+  } else {
+    // try semantic + fuzzy + multi-sentence analysis
+    const sem = semanticMatch(text);
+    if(sem){ appendMessage(smartReply(text), 'bot'); }
+    else if(text.split(/[.!?\\n]/).filter(Boolean).length>1){ appendMessage(analyzeLongText(text),'bot'); }
+    else {\n    appendMessage('Không tìm thấy kịch bản khớp. Gợi ý phản hồi an toàn:\\n1) Không cung cấp thông tin/ảnh. 2) Chặn và lưu bằng chứng. 3) Báo cho người lớn.', 'bot');\n  }\n  }\n  saveState(); scrollChat();}
+
+function appendMessage(text, who){ const el = document.createElement('div'); el.className='msg '+(who==='user'?'user':''); const b = document.createElement('div'); b.className='bubble '+(who==='user'?'user':''); b.innerText = text; el.appendChild(b); chatEl.appendChild(el); }
+
+function appendQuickActions(s){ const container = document.createElement('div'); container.style.display='flex'; container.style.gap='8px'; container.style.margin='8px 0';
+  const copyBtn = document.createElement('button'); copyBtn.innerText='Sao chép phản hồi ngắn'; copyBtn.addEventListener('click', ()=>{ navigator.clipboard.writeText(quickReplyText(s)); alert('Đã copy phản hồi.'); });
+  const blockBtn = document.createElement('button'); blockBtn.className='muted-btn'; blockBtn.innerText='Mẫu: Chặn & Báo'; blockBtn.addEventListener('click', ()=>{ navigator.clipboard.writeText(blockReportText()); alert('Đã copy mẫu chặn & báo.'); });
+  container.appendChild(copyBtn); container.appendChild(blockBtn); chatEl.appendChild(container);
+}
+
+function quickReplyText(s){ return 'Mình không thể/không muốn làm điều đó. Nếu bạn tiếp tục mình sẽ chặn. (Tạm dừng giao tiếp)'; }
+function blockReportText(){ return 'MÌNH CHẮC CHẮN CHẶN BẠN: MÌNH SẼ CHẶN VÀ BÁO CÁO NẾU BẠN TIẾP TỤC.' }
+
+function renderScenarios(){ scenarioList.innerHTML=''; for(const s of scenarios){ const d = document.createElement('div'); d.className='scenario-item'; d.innerHTML = `<strong>${escapeHtml(s.title)}</strong><div class="small">${s.keywords.map(k=>'<span class="tag">'+escapeHtml(k)+'</span>').join('')}</div><div style="margin-top:6px" class="small">${escapeHtml(s.response).slice(0,220)}${s.response.length>220?'...':''}</div>`;
+    const btns = document.createElement('div'); btns.style.marginTop='8px'; btns.style.display='flex'; btns.style.gap='8px';
+    const use = document.createElement('button'); use.innerText='Chèn vào chat'; use.addEventListener('click', ()=>{ userInput.value = s.keywords[0]; userInput.focus(); });
+    const edit = document.createElement('button'); edit.className='muted-btn'; edit.innerText='Sửa'; edit.addEventListener('click', ()=>{ document.getElementById('title').value = s.title; document.getElementById('keywords').value = s.keywords.join(', '); document.getElementById('response').value = s.response; // remove clicked item
+      scenarios = scenarios.filter(x=>x.id!==s.id); saveState(); renderScenarios(); });
+    const del = document.createElement('button'); del.className='muted-btn'; del.innerText='Xoá'; del.addEventListener('click', ()=>{ if(confirm('Xoá kịch bản?')){ scenarios = scenarios.filter(x=>x.id!==s.id); saveState(); renderScenarios(); } });
+    btns.appendChild(use); btns.appendChild(edit); btns.appendChild(del); d.appendChild(btns);
+    scenarioList.appendChild(d);
+  }
+}
+
+function saveState(){ localStorage.setItem('chatbox-scenarios', JSON.stringify(scenarios)); localStorage.setItem('chatbox-chat', chatEl.innerHTML); }
+function loadState(){ const s = localStorage.getItem('chatbox-scenarios'); if(s){ try{ scenarios = JSON.parse(s); }catch(e){ scenarios = defaultScenarios.slice(); } } else scenarios = defaultScenarios.slice(); const chatHtml = localStorage.getItem('chatbox-chat'); if(chatHtml) chatEl.innerHTML = chatHtml; }
+
+function clearForm(){ document.getElementById('title').value=''; document.getElementById('keywords').value=''; document.getElementById('response').value=''; }
+
+function showGuide(){ const guide = `HƯỚNG DẪN NGẮN (sao chép & dùng ngay):\n\n1) Không chia sẻ: "Mình không gửi/không cung cấp được."\n2) Dừng tương tác: "Mình sẽ chặn nếu bạn tiếp tục."\n3) Lưu bằng chứng: chụp màn hình, lưu link, ngày giờ.\n4) Báo cáo & nhờ người lớn giúp: gửi bằng chứng cho giáo viên/phụ huynh.\n5) Khi đe doạ trực tiếp: liên hệ công an (ghi rõ thông tin).\n\nCác mẫu sao chép nhanh có sẵn sau mỗi phát hiện kịch bản.`; appendMessage(guide,'bot'); }
+
+function scrollChat(){ chatEl.scrollTop = chatEl.scrollHeight; }
+
+function escapeHtml(s){ return String(s).replace(/[&\"'<>]/g, function(m){return {'&':'&amp;','\"':'&quot;',\"'\":'&#39;','<':'&lt;','>':'&gt;'}[m]}); }
+
+</script>
+</body>
+</html>
